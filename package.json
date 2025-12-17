@@ -1,0 +1,29 @@
+{
+  "name": "assa-browser-proxy-demo",
+  "version": "1.0.0",
+  "description": "Educational Puppeteer automation with proxy, GeoLite2 lookup, and Nominatim address display.",
+  "main": "src/index.js",
+  "scripts": {
+    "start": "node src/index.js"
+  },
+  "keywords": [
+    "puppeteer",
+    "proxy",
+    "geolite2",
+    "nominatim",
+    "automation"
+  ],
+  "author": "",
+  "license": "MIT",
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "https-proxy-agent": "^7.0.4",
+    "maxmind": "^4.3.9",
+    "node-fetch": "^2.7.0",
+    "puppeteer": "^22.11.1",
+    "puppeteer-extra": "^3.3.6",
+    "puppeteer-extra-plugin-stealth": "^2.11.2"
+  }
+}
