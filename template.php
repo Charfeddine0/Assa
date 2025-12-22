@@ -11,9 +11,43 @@ function derive_keywords(string $title, array $keywords): array {
     return array_values(array_unique(array_merge($parts, $base)));
 }
 
-function build_meta(string $title, string $description, array $keywords): array {
+function slugify_title(string $title): string {
     $slug = strtolower(preg_replace('/[^a-z0-9]+/', '-', $title));
-    $slug = trim($slug, '-');
+    return trim($slug, '-');
+}
+
+function detect_archetype(string $title): string {
+    $lower = strtolower($title);
+
+    if (str_contains($lower, 'convert') || str_contains($lower, ' to ') || str_contains($lower, 'converter')) {
+        return 'convert';
+    }
+    if (str_contains($lower, 'calculator')) {
+        return 'calculator';
+    }
+    if (str_contains($lower, 'generator')) {
+        return 'generator';
+    }
+    if (str_contains($lower, 'checker') || str_contains($lower, 'validator') || str_contains($lower, 'viewer')) {
+        return 'checker';
+    }
+
+    return 'general';
+}
+
+function parse_transformation(string $title): array {
+    if (preg_match('/(.+?)\s+to\s+(.+)/i', $title, $matches)) {
+        return [
+            'from' => trim($matches[1]),
+            'to' => trim($matches[2]),
+        ];
+    }
+
+    return ['from' => '', 'to' => ''];
+}
+
+function build_meta(string $title, string $description, array $keywords): array {
+    $slug = slugify_title($title);
     $page_path = $slug === 'home' ? '' : $slug;
     $canonical = 'https://example.com/' . $page_path;
     $keyword_list = derive_keywords($title, $keywords);
@@ -69,13 +103,28 @@ function build_description(string $title, string $description, string $type): st
         return $description;
     }
 
-    $action = str_contains(strtolower($title), 'converter') || str_contains(strtolower($title), 'to ')
-        ? 'تحويل'
-        : 'تشغيل';
+    $lower = strtolower($title);
+    $slug = slugify_title($title);
+    $context = parse_transformation($title);
+
+    if (str_contains($lower, 'convert') || str_contains($lower, ' to ') || str_contains($lower, 'converter')) {
+        $action = $context['from'] && $context['to']
+            ? sprintf('تحويل %s إلى %s مع الحفاظ على التنسيق', $context['from'], $context['to'])
+            : 'تحويل ومعالجة متقدمة';
+    } elseif (str_contains($lower, 'calculator')) {
+        $action = 'حساب وقياس بدقة';
+    } elseif (str_contains($lower, 'generator')) {
+        $action = 'إنشاء وإنتاج محتوى جاهز';
+    } elseif (str_contains($lower, 'checker') || str_contains($lower, 'validator') || str_contains($lower, 'viewer')) {
+        $action = 'تحقق وعرض آمن';
+    } else {
+        $action = 'تشغيل واستخدام مباشر';
+    }
 
     return sprintf(
-        '%s: أداة %s متخصصة لفئة %s مع وصف عربي غني، مخطط WebPage، وروابط جاهزة لنتائج البحث.',
+        '%s (%s): %s لفئة %s مع محتوى عربي محسّن، بيانات منظمة، وروابط جاهزة للفهرسة.',
         $title,
+        $slug,
         $action,
         $type
     );
@@ -83,39 +132,135 @@ function build_description(string $title, string $description, string $type): st
 
 function section_content(string $title): array {
     $type = detect_type($title);
+    $archetype = detect_archetype($title);
+    $transform = parse_transformation($title);
+    $display_target = $transform['from'] && $transform['to']
+        ? sprintf('%s إلى %s', $transform['from'], $transform['to'])
+        : $title;
 
-    $verb = str_contains(strtolower($title), 'convert') || str_contains(strtolower($title), 'to ')
-        ? 'حوّل'
-        : 'استخدم';
-    $subject = $type === 'عام' ? 'الأداة' : $type;
-    $hero_copy = sprintf('%s %s بثلاث خطوات مع محتوى جاهز للفهرسة باللغة العربية.', $verb, $subject);
+    switch ($archetype) {
+        case 'convert':
+            $hero_copy = sprintf('حوّل %s بثلاث خطوات مع تحسين تلقائي للروابط والبيانات المنظمة.', $display_target);
+            $summary = sprintf('أداة موثوقة لتحويل %s مع المحافظة على وضوح النصوص والصور.', $display_target);
+            $steps = [
+                sprintf('ارفع ملف %s أو اسحبه إلى المنطقة المخصصة.', $transform['from'] ?: 'المصدر'),
+                'اضبط الإعدادات المقترحة للجودة والحجم.',
+                sprintf('ابدأ التحويل واستلم ملف %s فورًا.', $transform['to'] ?: 'النتيجة'),
+            ];
+            $benefits = [
+                $transform['from'] && $transform['to']
+                    ? sprintf('يحافظ على تنسيق %s أثناء التحويل إلى %s مع دعم الخطوط والصور.', $transform['from'], $transform['to'])
+                    : 'تحويل سريع يدعم النصوص، الصور، والبيانات المضمنة.',
+                'تحسينات SEO مضمنة مع بيانات منظمة ووسوم كاملة.',
+                'حماية الخصوصية وعدم تخزين الملفات في الخادم.',
+                'واجهة عربية واضحة مع أزرار دعوة للفعل مباشرة.',
+            ];
+            $faqs = [
+                ['question' => 'هل يتم الحفاظ على الجودة بعد التحويل؟', 'answer' => 'نعم، يتم ضبط الإعدادات للحفاظ على الدقة وتنسيق المستند.'],
+                ['question' => 'كم يستغرق التحويل؟', 'answer' => 'غالبًا أقل من دقيقة بحسب حجم الملف وسرعة الاتصال.'],
+                ['question' => 'هل البيانات آمنة؟', 'answer' => 'يتم التحويل عبر المتصفح مع عدم تخزين ملفاتك على الخادم.'],
+            ];
+            break;
+        case 'calculator':
+            $hero_copy = sprintf('احسب %s بدقة مع نتائج فورية ومقاييس واضحة.', $title);
+            $summary = sprintf('آلة حاسبة متخصصة لفئة %s مع خطوات مبسطة وتقارير قابلة للتنزيل.', $type);
+            $steps = [
+                'أدخل القيم أو المعاملات المطلوبة.',
+                'راجع النتائج الفورية والرسوم البيانية إن وجدت.',
+                'نزّل الملخص أو شاركه مع فريقك.',
+            ];
+            $benefits = [
+                'حسابات دقيقة مع تحديث فوري للنتائج.',
+                'لا حاجة للتسجيل أو تثبيت برامج إضافية.',
+                'محتوى عربي محسّن يعرض الوحدات بوضوح.',
+                'إمكانية مشاركة النتائج عبر روابط قصيرة.',
+            ];
+            $faqs = [
+                ['question' => 'هل تدعم الآلة الحاسبة الوحدات المختلفة؟', 'answer' => 'نعم، يتم تضمين التحويلات الشائعة مع تنسيق عربي واضح.'],
+                ['question' => 'هل أستطيع حفظ النتائج؟', 'answer' => 'يمكنك نسخ النتائج أو تنزيل ملخص جاهز للمشاركة.'],
+                ['question' => 'هل هناك حدود للاستخدام؟', 'answer' => 'يمكنك إجراء عدد غير محدود من العمليات دون تسجيل.'],
+            ];
+            break;
+        case 'generator':
+            $hero_copy = sprintf('أنشئ %s تلقائيًا مع إعدادات جاهزة ونتائج قابلة للمشاركة.', $title);
+            $summary = sprintf('إنشاء سريع لفئة %s مع دعم القوالب والمدخلات الذكية.', $type);
+            $steps = [
+                'أدخل المدخلات أو اختر قالبًا جاهزًا.',
+                'خصص الخيارات لتلائم احتياجك.',
+                'انسخ أو نزّل النتيجة النهائية فورًا.',
+            ];
+            $benefits = [
+                'نتائج قابلة للتخصيص مع دعم اللغة العربية.',
+                'حفظ الإعدادات المفضلة لاستخدامها لاحقًا.',
+                'وسوم وصفية جاهزة لتحسين الظهور في محركات البحث.',
+                'واجهة بسيطة تركز على السرعة وقابلية المشاركة.',
+            ];
+            $faqs = [
+                ['question' => 'هل أحتاج خبرة تقنية؟', 'answer' => 'لا، الواجهة مصممة بخطوات واضحة مع نصوص إرشادية.'],
+                ['question' => 'هل يمكن التحكم في المخرجات؟', 'answer' => 'نعم، يمكنك تعديل الخيارات وتحديث النتيجة فورًا.'],
+                ['question' => 'هل هناك علامات مائية؟', 'answer' => 'لا تتم إضافة أي علامات مائية على المخرجات.'],
+            ];
+            break;
+        case 'checker':
+            $hero_copy = sprintf('تحقق من %s بدقة مع تنبيهات واضحة ونتائج فورية.', $title);
+            $summary = sprintf('فحص شامل لفئة %s مع عرض النتائج بواجهة عربية واضحة.', $type);
+            $steps = [
+                'أدخل البيانات أو التحميل المطلوب للتحقق.',
+                'ابدأ الفحص للحصول على تقرير فوري.',
+                'راجع التفاصيل وشارك النتيجة عبر رابط آمن.',
+            ];
+            $benefits = [
+                'تحقق سريع مع عرض الأخطاء والتنبيهات بوضوح.',
+                'لا يتم تخزين البيانات بعد الانتهاء من الفحص.',
+                'تجربة عربية بالكامل مع تلميحات للأمان.',
+                'تكامل مع روابط قصيرة لتسهيل المشاركة.',
+            ];
+            $faqs = [
+                ['question' => 'كيف يتم التأكد من الخصوصية؟', 'answer' => 'تتم المعالجة محليًا قدر الإمكان مع حذف المدخلات بعد الفحص.'],
+                ['question' => 'هل النتائج فورية؟', 'answer' => 'نعم، تظهر النتائج مباشرة بعد اكتمال التحقق.'],
+                ['question' => 'هل يمكن الاعتماد على الدقة؟', 'answer' => 'تم تحسين الخوارزميات لتقليل الأخطاء وتقديم تنبيهات واضحة.'],
+            ];
+            break;
+        default:
+            $hero_copy = sprintf('استخدم %s بثلاث خطوات مع محتوى جاهز للفهرسة باللغة العربية.', $type === 'عام' ? 'الأداة' : $type);
+            $summary = sprintf('أداة عملية لفئة %s مع واجهة عربية محسّنة وسرعة استجابة عالية.', $type);
+            $steps = [
+                'أدخل البيانات أو ارفع الملف المطلوب.',
+                'استعرض الخيارات المقترحة.',
+                'ابدأ التنفيذ واحصل على النتيجة فورًا.',
+            ];
+            $benefits = [
+                'تحسينات SEO مضمنة مع بيانات منظمة ووسوم كاملة.',
+                'تجربة مستخدم سريعة الاستجابة مع أزرار واضحة ودعوات فعل قوية.',
+                'حماية الخصوصية وعدم تخزين الملفات في الخادم.',
+                'أداء ثابت مع قياسات زمن تحميل وجاهزية مرتفعة.',
+            ];
+            $faqs = [
+                ['question' => 'هل هذه الأداة مجانية بالكامل؟', 'answer' => 'نعم، يمكنك استخدامها دون تسجيل دخول، مع تحسينات SEO لجعل الروابط قابلة للفهرسة.'],
+                ['question' => 'هل أحتاج إلى تثبيت أي برامج؟', 'answer' => 'لا، يعمل كل شيء في المتصفح مع تجربة محسنة وواجهة عربية.'],
+                ['question' => 'ما الذي يميز هذه الصفحة؟', 'answer' => 'تم ضبطها لتكون صفحة هبوط خفيفة الوزن مع محتوى غني يساعد على الترتيب في نتائج البحث.'],
+            ];
+            break;
+    }
 
     return [
         'type' => $type,
         'hero_copy' => $hero_copy,
-        'benefits' => [
-            'تحسينات SEO مضمنة مع بيانات منظمة ووسوم كاملة.',
-            'تجربة مستخدم سريعة الاستجابة مع أزرار واضحة ودعوات فعل قوية.',
-            'حماية الخصوصية وعدم تخزين الملفات في الخادم.',
-            'أداء ثابت مع قياسات زمن تحميل وجاهزية مرتفعة.',
-        ],
-        'steps' => [
-            'اختر الملف أو الصق الرابط حسب نوع الأداة.',
-            'اضبط الإعدادات المقترحة لتحصل على أفضل جودة.',
-            'ابدأ التحويل أو الفحص واستلم النتيجة فورًا.',
-        ],
-        'faqs' => [
-            ['question' => 'هل هذه الأداة مجانية بالكامل؟', 'answer' => 'نعم، يمكنك استخدامها دون تسجيل دخول، مع تحسينات SEO لجعل الروابط قابلة للفهرسة.'],
-            ['question' => 'هل أحتاج إلى تثبيت أي برامج؟', 'answer' => 'لا، يعمل كل شيء في المتصفح مع تجربة محسنة وواجهة عربية.'],
-            ['question' => 'ما الذي يميز هذه الصفحة؟', 'answer' => 'تم ضبطها لتكون صفحة هبوط خفيفة الوزن مع محتوى غني يساعد على الترتيب في نتائج البحث.'],
-        ],
+        'summary' => $summary,
+        'benefits' => $benefits,
+        'steps' => $steps,
+        'faqs' => $faqs,
         'use_cases' => [
-            sprintf('إدارة %s بواجهة عربية توفر وضوح الخطوات ومؤشرات نجاح فورية.', $title),
+            $transform['from'] && $transform['to']
+                ? sprintf('إدارة تحويل %s إلى %s بواجهة عربية واضحة وخطوات مختصرة.', $transform['from'], $transform['to'])
+                : sprintf('إدارة %s بواجهة عربية توفر وضوح الخطوات ومؤشرات نجاح فورية.', $title),
             sprintf('تهيئة %s بوسوم Open Graph وبيانات منظمة لتعزيز الظهور في محركات البحث.', $title),
             sprintf('تجربة سلسة على الهواتف والحواسيب لضمان إتمام %s دون تعقيد.', $title),
         ],
         'seo_points' => [
-            sprintf('وصف محسّن يذكر %s بوضوح مع إبراز القيمة الأساسية.', $title),
+            $transform['from'] && $transform['to']
+                ? sprintf('وصف محسّن يذكر تحويل %s إلى %s بوضوح مع إبراز القيمة الأساسية.', $transform['from'], $transform['to'])
+                : sprintf('وصف محسّن يذكر %s بوضوح مع إبراز القيمة الأساسية.', $title),
             sprintf('رابط قانوني (Canonical) مخصص لصفحة %s مع كلمات مفتاحية ذات صلة.', $title),
             'مخطط WebPage جاهز بصيغة JSON-LD لتقوية النتائج المنسّقة.',
             'توازن ألوان وتباين مرتفع يحسن وقت البقاء ويقلل الارتداد.',
@@ -280,7 +425,7 @@ function render_page($title, $description, $keywords = []) {
         <div>
           <p class="eyebrow">تفاصيل الأداة</p>
           <h2><?php echo htmlspecialchars($title); ?></h2>
-          <p class="muted">أداة متخصصة لفئة <?php echo htmlspecialchars($content['type']); ?> مع محتوى جاهز للفهرسة وتحسين تجربة الزوار.</p>
+          <p class="muted"><?php echo htmlspecialchars($content['summary']); ?></p>
           <ul class="bullet-list">
             <?php foreach ($content['benefits'] as $benefit): ?>
               <li><?php echo htmlspecialchars($benefit); ?></li>
