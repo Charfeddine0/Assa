@@ -1,6 +1,15 @@
 <?php
 function site_header(string $active = 'home', string $page_title = 'منصة شاملة | الموقع المتكامل', string $page_description = 'منصة عربية متكاملة تربط أدوات التحويل، التحليلات، والروابط الذكية في تجربة واحدة.'):
     void {
+    $current_slug = basename($_SERVER['PHP_SELF'], '.php');
+    $host = $_SERVER['HTTP_HOST'] ?? 'example.com';
+    $is_https = !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off';
+    $scheme = $is_https ? 'https' : 'http';
+    $canonical = sprintf('%s://%s/%s.php', $scheme, $host, $current_slug);
+    $keywords = implode(', ', array_filter(array_unique(array_merge(
+        preg_split('/[^a-z0-9\\x{0600}-\\x{06FF}]+/iu', strtolower($page_title)),
+        ['موقع متكامل', 'أدوات مجانية', 'منصة شاملة']
+    ))));
 ?>
 <!doctype html>
 <html lang="ar" dir="rtl">
@@ -9,6 +18,32 @@ function site_header(string $active = 'home', string $page_title = 'منصة ش�
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title><?php echo htmlspecialchars($page_title); ?></title>
   <meta name="description" content="<?php echo htmlspecialchars($page_description); ?>" />
+  <meta name="keywords" content="<?php echo htmlspecialchars($keywords); ?>" />
+  <link rel="canonical" href="<?php echo $canonical; ?>" />
+  <meta property="og:title" content="<?php echo htmlspecialchars($page_title); ?>" />
+  <meta property="og:description" content="<?php echo htmlspecialchars($page_description); ?>" />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="<?php echo $canonical; ?>" />
+  <meta name="twitter:card" content="summary" />
+  <meta name="twitter:title" content="<?php echo htmlspecialchars($page_title); ?>" />
+  <meta name="twitter:description" content="<?php echo htmlspecialchars($page_description); ?>" />
+  <script type="application/ld+json">
+    <?php echo json_encode([
+        '@context' => 'https://schema.org',
+        '@type' => 'WebPage',
+        'name' => $page_title,
+        'description' => $page_description,
+        'url' => $canonical,
+        'breadcrumb' => [
+            '@type' => 'BreadcrumbList',
+            'itemListElement' => [
+                ['@type' => 'ListItem', 'position' => 1, 'name' => 'الرئيسية', 'item' => sprintf('%s://%s/index.php', $scheme, $host)],
+                ['@type' => 'ListItem', 'position' => 2, 'name' => $page_title, 'item' => $canonical],
+            ],
+        ],
+    ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT); ?>
+  </script>
+  <meta name="robots" content="index, follow" />
   <link rel="stylesheet" href="style.css" />
 </head>
 <body class="page-body">
