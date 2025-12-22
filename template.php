@@ -1,19 +1,33 @@
 <?php
-function derive_keywords(string $title, array $keywords): array {
-    if ($keywords) {
-        return $keywords;
-    }
-
-    $words = preg_split('/[^a-z0-9]+/i', strtolower($title));
-    $parts = array_filter($words);
-    $base = ['online', 'tool', 'converter', 'free', 'secure'];
-
-    return array_values(array_unique(array_merge($parts, $base)));
-}
-
 function slugify_title(string $title): string {
     $slug = strtolower(preg_replace('/[^a-z0-9]+/', '-', $title));
+
     return trim($slug, '-');
+}
+
+function detect_type(string $title): string {
+    $lower = strtolower($title);
+
+    if (str_contains($lower, 'pdf')) {
+        return 'ملفات PDF';
+    }
+    if (str_contains($lower, 'image') || str_contains($lower, 'jpg') || str_contains($lower, 'png') || str_contains($lower, 'webp')) {
+        return 'الصور والجرافيك';
+    }
+    if (str_contains($lower, 'audio') || str_contains($lower, 'mp3') || str_contains($lower, 'wav') || str_contains($lower, 'm4a')) {
+        return 'الصوتيات';
+    }
+    if (str_contains($lower, 'video') || str_contains($lower, 'gif') || str_contains($lower, 'mp4')) {
+        return 'الفيديو';
+    }
+    if (str_contains($lower, 'link') || str_contains($lower, 'short')) {
+        return 'الروابط القصيرة';
+    }
+    if (str_contains($lower, 'crypto') || str_contains($lower, 'token') || str_contains($lower, 'wallet')) {
+        return 'التشفير والبلوك تشين';
+    }
+
+    return 'عام';
 }
 
 function detect_archetype(string $title): string {
@@ -35,67 +49,31 @@ function detect_archetype(string $title): string {
     return 'general';
 }
 
-function parse_transformation(string $title): array {
-    if (preg_match('/(.+?)\s+to\s+(.+)/i', $title, $matches)) {
-        return [
-            'from' => trim($matches[1]),
-            'to' => trim($matches[2]),
-        ];
-    }
-
-    return ['from' => '', 'to' => ''];
+function arabic_archetype_label(string $archetype): string {
+    return match ($archetype) {
+        'convert' => 'تحويلات',
+        'calculator' => 'حسابات',
+        'generator' => 'مولدات',
+        'checker' => 'تحقق وفحص',
+        default => 'أداة',
+    };
 }
 
-function build_meta(string $title, string $description, array $keywords): array {
-    $slug = slugify_title($title);
-    $page_path = $slug === 'home' ? '' : $slug;
-    $canonical = 'https://example.com/' . $page_path;
-    $keyword_list = derive_keywords($title, $keywords);
-    $keywords_content = htmlspecialchars(implode(', ', $keyword_list));
+function derive_keywords(string $title, string $type): array {
+    $words = preg_split('/[^a-z0-9]+/i', strtolower($title));
+    $parts = array_filter($words);
+    $base = ['أداة', 'مجانية', 'عربية', 'سريعة', $type];
 
-    return compact('slug', 'page_path', 'canonical', 'keyword_list', 'keywords_content');
+    return array_values(array_unique(array_merge($parts, $base)));
 }
 
 function is_placeholder_description(string $description, string $title): bool {
-    $template = sprintf('discover the %s page with optimized metadata and clean layout for quick access.', strtolower($title));
+    $template = sprintf(
+        'discover the %s page with optimized metadata and clean layout for quick access.',
+        strtolower($title)
+    );
+
     return strtolower(trim($description)) === $template;
-}
-
-function normalize_title_from_slug(): string {
-    $script = basename($_SERVER['SCRIPT_NAME'] ?? '');
-    $slug = strtolower(preg_replace('/\.php$/', '', $script));
-    if (!$slug) {
-        return 'Home';
-    }
-
-    $parts = array_filter(explode('-', $slug));
-    $title = implode(' ', array_map(fn($p) => ucfirst($p), $parts));
-
-    return $title ?: 'Home';
-}
-
-function detect_type(string $title): string {
-    $lower = strtolower($title);
-    if (str_contains($lower, 'pdf')) {
-        return 'ملفات PDF';
-    }
-    if (str_contains($lower, 'image') || str_contains($lower, 'jpg') || str_contains($lower, 'png')) {
-        return 'الصور والجرافيك';
-    }
-    if (str_contains($lower, 'audio') || str_contains($lower, 'mp3') || str_contains($lower, 'wav')) {
-        return 'الصوتيات';
-    }
-    if (str_contains($lower, 'video') || str_contains($lower, 'gif') || str_contains($lower, 'mp4')) {
-        return 'الفيديو';
-    }
-    if (str_contains($lower, 'link') || str_contains($lower, 'short')) {
-        return 'الروابط القصيرة والروابط الذكية';
-    }
-    if (str_contains($lower, 'crypto') || str_contains($lower, 'token') || str_contains($lower, 'wallet')) {
-        return 'التشفير والبلوك تشين';
-    }
-
-    return 'عام';
 }
 
 function build_description(string $title, string $description, string $type): string {
@@ -103,331 +81,236 @@ function build_description(string $title, string $description, string $type): st
         return $description;
     }
 
-    $lower = strtolower($title);
-    $slug = slugify_title($title);
-    $context = parse_transformation($title);
-
-    if (str_contains($lower, 'convert') || str_contains($lower, ' to ') || str_contains($lower, 'converter')) {
-        $action = $context['from'] && $context['to']
-            ? sprintf('تحويل %s إلى %s مع الحفاظ على التنسيق', $context['from'], $context['to'])
-            : 'تحويل ومعالجة متقدمة';
-    } elseif (str_contains($lower, 'calculator')) {
-        $action = 'حساب وقياس بدقة';
-    } elseif (str_contains($lower, 'generator')) {
-        $action = 'إنشاء وإنتاج محتوى جاهز';
-    } elseif (str_contains($lower, 'checker') || str_contains($lower, 'validator') || str_contains($lower, 'viewer')) {
-        $action = 'تحقق وعرض آمن';
-    } else {
-        $action = 'تشغيل واستخدام مباشر';
-    }
-
-    return sprintf(
-        '%s (%s): %s لفئة %s مع محتوى عربي محسّن، بيانات منظمة، وروابط جاهزة للفهرسة.',
-        $title,
-        $slug,
-        $action,
-        $type
-    );
-}
-
-function section_content(string $title): array {
-    $type = detect_type($title);
     $archetype = detect_archetype($title);
-    $transform = parse_transformation($title);
-    $display_target = $transform['from'] && $transform['to']
-        ? sprintf('%s إلى %s', $transform['from'], $transform['to'])
-        : $title;
+    $action = match ($archetype) {
+        'convert' => 'تحويل متقدم مع الحفاظ على الجودة',
+        'calculator' => 'حساب دقيق مع نتائج فورية',
+        'generator' => 'إنشاء سريع مع قوالب جاهزة',
+        'checker' => 'فحص شامل مع تنبيهات واضحة',
+        default => 'أداة جاهزة للعمل',
+    };
 
-    switch ($archetype) {
-        case 'convert':
-            $hero_copy = sprintf('حوّل %s بثلاث خطوات مع تحسين تلقائي للروابط والبيانات المنظمة.', $display_target);
-            $summary = sprintf('أداة موثوقة لتحويل %s مع المحافظة على وضوح النصوص والصور.', $display_target);
-            $steps = [
-                sprintf('ارفع ملف %s أو اسحبه إلى المنطقة المخصصة.', $transform['from'] ?: 'المصدر'),
-                'اضبط الإعدادات المقترحة للجودة والحجم.',
-                sprintf('ابدأ التحويل واستلم ملف %s فورًا.', $transform['to'] ?: 'النتيجة'),
-            ];
-            $benefits = [
-                $transform['from'] && $transform['to']
-                    ? sprintf('يحافظ على تنسيق %s أثناء التحويل إلى %s مع دعم الخطوط والصور.', $transform['from'], $transform['to'])
-                    : 'تحويل سريع يدعم النصوص، الصور، والبيانات المضمنة.',
-                'تحسينات SEO مضمنة مع بيانات منظمة ووسوم كاملة.',
-                'حماية الخصوصية وعدم تخزين الملفات في الخادم.',
-                'واجهة عربية واضحة مع أزرار دعوة للفعل مباشرة.',
-            ];
-            $faqs = [
-                ['question' => 'هل يتم الحفاظ على الجودة بعد التحويل؟', 'answer' => 'نعم، يتم ضبط الإعدادات للحفاظ على الدقة وتنسيق المستند.'],
-                ['question' => 'كم يستغرق التحويل؟', 'answer' => 'غالبًا أقل من دقيقة بحسب حجم الملف وسرعة الاتصال.'],
-                ['question' => 'هل البيانات آمنة؟', 'answer' => 'يتم التحويل عبر المتصفح مع عدم تخزين ملفاتك على الخادم.'],
-            ];
-            break;
-        case 'calculator':
-            $hero_copy = sprintf('احسب %s بدقة مع نتائج فورية ومقاييس واضحة.', $title);
-            $summary = sprintf('آلة حاسبة متخصصة لفئة %s مع خطوات مبسطة وتقارير قابلة للتنزيل.', $type);
-            $steps = [
-                'أدخل القيم أو المعاملات المطلوبة.',
-                'راجع النتائج الفورية والرسوم البيانية إن وجدت.',
-                'نزّل الملخص أو شاركه مع فريقك.',
-            ];
-            $benefits = [
-                'حسابات دقيقة مع تحديث فوري للنتائج.',
-                'لا حاجة للتسجيل أو تثبيت برامج إضافية.',
-                'محتوى عربي محسّن يعرض الوحدات بوضوح.',
-                'إمكانية مشاركة النتائج عبر روابط قصيرة.',
-            ];
-            $faqs = [
-                ['question' => 'هل تدعم الآلة الحاسبة الوحدات المختلفة؟', 'answer' => 'نعم، يتم تضمين التحويلات الشائعة مع تنسيق عربي واضح.'],
-                ['question' => 'هل أستطيع حفظ النتائج؟', 'answer' => 'يمكنك نسخ النتائج أو تنزيل ملخص جاهز للمشاركة.'],
-                ['question' => 'هل هناك حدود للاستخدام؟', 'answer' => 'يمكنك إجراء عدد غير محدود من العمليات دون تسجيل.'],
-            ];
-            break;
-        case 'generator':
-            $hero_copy = sprintf('أنشئ %s تلقائيًا مع إعدادات جاهزة ونتائج قابلة للمشاركة.', $title);
-            $summary = sprintf('إنشاء سريع لفئة %s مع دعم القوالب والمدخلات الذكية.', $type);
-            $steps = [
-                'أدخل المدخلات أو اختر قالبًا جاهزًا.',
-                'خصص الخيارات لتلائم احتياجك.',
-                'انسخ أو نزّل النتيجة النهائية فورًا.',
-            ];
-            $benefits = [
-                'نتائج قابلة للتخصيص مع دعم اللغة العربية.',
-                'حفظ الإعدادات المفضلة لاستخدامها لاحقًا.',
-                'وسوم وصفية جاهزة لتحسين الظهور في محركات البحث.',
-                'واجهة بسيطة تركز على السرعة وقابلية المشاركة.',
-            ];
-            $faqs = [
-                ['question' => 'هل أحتاج خبرة تقنية؟', 'answer' => 'لا، الواجهة مصممة بخطوات واضحة مع نصوص إرشادية.'],
-                ['question' => 'هل يمكن التحكم في المخرجات؟', 'answer' => 'نعم، يمكنك تعديل الخيارات وتحديث النتيجة فورًا.'],
-                ['question' => 'هل هناك علامات مائية؟', 'answer' => 'لا تتم إضافة أي علامات مائية على المخرجات.'],
-            ];
-            break;
-        case 'checker':
-            $hero_copy = sprintf('تحقق من %s بدقة مع تنبيهات واضحة ونتائج فورية.', $title);
-            $summary = sprintf('فحص شامل لفئة %s مع عرض النتائج بواجهة عربية واضحة.', $type);
-            $steps = [
-                'أدخل البيانات أو التحميل المطلوب للتحقق.',
-                'ابدأ الفحص للحصول على تقرير فوري.',
-                'راجع التفاصيل وشارك النتيجة عبر رابط آمن.',
-            ];
-            $benefits = [
-                'تحقق سريع مع عرض الأخطاء والتنبيهات بوضوح.',
-                'لا يتم تخزين البيانات بعد الانتهاء من الفحص.',
-                'تجربة عربية بالكامل مع تلميحات للأمان.',
-                'تكامل مع روابط قصيرة لتسهيل المشاركة.',
-            ];
-            $faqs = [
-                ['question' => 'كيف يتم التأكد من الخصوصية؟', 'answer' => 'تتم المعالجة محليًا قدر الإمكان مع حذف المدخلات بعد الفحص.'],
-                ['question' => 'هل النتائج فورية؟', 'answer' => 'نعم، تظهر النتائج مباشرة بعد اكتمال التحقق.'],
-                ['question' => 'هل يمكن الاعتماد على الدقة؟', 'answer' => 'تم تحسين الخوارزميات لتقليل الأخطاء وتقديم تنبيهات واضحة.'],
-            ];
-            break;
-        default:
-            $hero_copy = sprintf('استخدم %s بثلاث خطوات مع محتوى جاهز للفهرسة باللغة العربية.', $type === 'عام' ? 'الأداة' : $type);
-            $summary = sprintf('أداة عملية لفئة %s مع واجهة عربية محسّنة وسرعة استجابة عالية.', $type);
-            $steps = [
-                'أدخل البيانات أو ارفع الملف المطلوب.',
-                'استعرض الخيارات المقترحة.',
-                'ابدأ التنفيذ واحصل على النتيجة فورًا.',
-            ];
-            $benefits = [
-                'تحسينات SEO مضمنة مع بيانات منظمة ووسوم كاملة.',
-                'تجربة مستخدم سريعة الاستجابة مع أزرار واضحة ودعوات فعل قوية.',
-                'حماية الخصوصية وعدم تخزين الملفات في الخادم.',
-                'أداء ثابت مع قياسات زمن تحميل وجاهزية مرتفعة.',
-            ];
-            $faqs = [
-                ['question' => 'هل هذه الأداة مجانية بالكامل؟', 'answer' => 'نعم، يمكنك استخدامها دون تسجيل دخول، مع تحسينات SEO لجعل الروابط قابلة للفهرسة.'],
-                ['question' => 'هل أحتاج إلى تثبيت أي برامج؟', 'answer' => 'لا، يعمل كل شيء في المتصفح مع تجربة محسنة وواجهة عربية.'],
-                ['question' => 'ما الذي يميز هذه الصفحة؟', 'answer' => 'تم ضبطها لتكون صفحة هبوط خفيفة الوزن مع محتوى غني يساعد على الترتيب في نتائج البحث.'],
-            ];
-            break;
-    }
-
-    return [
-        'type' => $type,
-        'hero_copy' => $hero_copy,
-        'summary' => $summary,
-        'benefits' => $benefits,
-        'steps' => $steps,
-        'faqs' => $faqs,
-        'use_cases' => [
-            $transform['from'] && $transform['to']
-                ? sprintf('إدارة تحويل %s إلى %s بواجهة عربية واضحة وخطوات مختصرة.', $transform['from'], $transform['to'])
-                : sprintf('إدارة %s بواجهة عربية توفر وضوح الخطوات ومؤشرات نجاح فورية.', $title),
-            sprintf('تهيئة %s بوسوم Open Graph وبيانات منظمة لتعزيز الظهور في محركات البحث.', $title),
-            sprintf('تجربة سلسة على الهواتف والحواسيب لضمان إتمام %s دون تعقيد.', $title),
-        ],
-        'seo_points' => [
-            $transform['from'] && $transform['to']
-                ? sprintf('وصف محسّن يذكر تحويل %s إلى %s بوضوح مع إبراز القيمة الأساسية.', $transform['from'], $transform['to'])
-                : sprintf('وصف محسّن يذكر %s بوضوح مع إبراز القيمة الأساسية.', $title),
-            sprintf('رابط قانوني (Canonical) مخصص لصفحة %s مع كلمات مفتاحية ذات صلة.', $title),
-            'مخطط WebPage جاهز بصيغة JSON-LD لتقوية النتائج المنسّقة.',
-            'توازن ألوان وتباين مرتفع يحسن وقت البقاء ويقلل الارتداد.',
-        ],
-    ];
+    return sprintf('%s: %s لفئة %s مع تحسينات SEO وروابط جاهزة للفهرسة.', $title, $action, $type);
 }
 
-function render_page($title, $description, $keywords = []) {
-    if (trim((string) $title) === '') {
-        $title = normalize_title_from_slug();
+function build_meta(string $title, string $description, string $preferred_slug): array {
+    $slug_from_title = slugify_title($title);
+    $slug = $slug_from_title !== '' ? $slug_from_title : $preferred_slug;
+
+    if ($slug === '') {
+        $slug = 'index';
     }
-    $content = section_content($title);
-    $page_description = build_description($title, $description, $content['type']);
-    $meta = build_meta($title, $page_description, $keywords);
-?>
+
+    $host = $_SERVER['HTTP_HOST'] ?? 'example.com';
+    $is_https = !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off';
+    $scheme = $is_https ? 'https' : 'http';
+    $canonical = sprintf('%s://%s/%s.php', $scheme, $host, $slug);
+    $keywords = implode(', ', derive_keywords($title, detect_type($title)));
+
+    return compact('slug', 'canonical', 'keywords', 'scheme', 'host');
+}
+
+function humanize_slug(string $slug): string {
+    $parts = array_filter(explode('-', strtolower($slug)));
+
+    return implode(' ', array_map(fn($part) => ucfirst($part), $parts));
+}
+
+function should_ignore_tool(string $slug): bool {
+    $ignored = ['template', 'site-layout', 'style', 'index', 'generate'];
+
+    return in_array($slug, $ignored, true);
+}
+
+function collect_tool_pages(): array {
+    $tools = [];
+    foreach (glob(__DIR__ . '/*.php') as $file) {
+        $slug = preg_replace('/\.php$/', '', basename($file));
+        if (should_ignore_tool($slug)) {
+            continue;
+        }
+
+        $title = humanize_slug($slug);
+        $type = detect_type($title);
+        $archetype = arabic_archetype_label(detect_archetype($title));
+        $description = build_description($title, '', $type);
+
+        $tools[] = [
+            'slug' => $slug,
+            'title' => $title,
+            'path' => '/' . $slug . '.php',
+            'type' => $type,
+            'archetype' => $archetype,
+            'description' => $description,
+        ];
+    }
+
+    usort($tools, fn($a, $b) => strcmp($a['title'], $b['title']));
+
+    return $tools;
+}
+
+function render_page($title, $description) {
+    $current_slug = basename($_SERVER['PHP_SELF'], '.php');
+    $type = detect_type($title);
+    $page_description = build_description($title, $description, $type);
+    $meta = build_meta($title, $page_description, $current_slug);
+    $archetype = arabic_archetype_label(detect_archetype($title));
+    $is_listing = in_array($current_slug, ['all-tools', 'categories'], true);
+    $tools = $is_listing ? collect_tool_pages() : [];
+    ?>
 <!doctype html>
-<html lang="en">
+<html lang="ar" dir="rtl">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title><?php echo htmlspecialchars($title); ?> | Tool Suite</title>
+  <title><?php echo htmlspecialchars($title); ?> | منصة شاملة</title>
   <meta name="description" content="<?php echo htmlspecialchars($page_description); ?>" />
-  <meta name="keywords" content="<?php echo $meta['keywords_content']; ?>" />
+  <meta name="keywords" content="<?php echo htmlspecialchars($meta['keywords']); ?>" />
   <link rel="canonical" href="<?php echo $meta['canonical']; ?>" />
-  <meta property="og:title" content="<?php echo htmlspecialchars($title); ?>" />
-  <meta property="og:description" content="<?php echo htmlspecialchars($page_description); ?>" />
-  <meta property="og:type" content="website" />
-  <meta property="og:url" content="<?php echo $meta['canonical']; ?>" />
-  <meta name="twitter:card" content="summary_large_image" />
-  <meta name="robots" content="index, follow" />
-  <link rel="stylesheet" href="style.css" />
-  <script type="application/ld+json">
-  {
-    "@context": "https://schema.org",
-    "@type": "WebPage",
-    "name": "<?php echo htmlspecialchars($title); ?>",
-    "description": "<?php echo htmlspecialchars($page_description); ?>",
-    "url": "<?php echo $meta['canonical']; ?>"
-  }
-  </script>
-</head>
-<body>
+    <meta property="og:title" content="<?php echo htmlspecialchars($title); ?>" />
+    <meta property="og:description" content="<?php echo htmlspecialchars($page_description); ?>" />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="<?php echo $meta['canonical']; ?>" />
+    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:title" content="<?php echo htmlspecialchars($title); ?>" />
+    <meta name="twitter:description" content="<?php echo htmlspecialchars($page_description); ?>" />
+    <script type="application/ld+json">
+      <?php echo json_encode([
+          '@context' => 'https://schema.org',
+          '@type' => 'WebPage',
+          'name' => $title,
+          'description' => $page_description,
+          'url' => $meta['canonical'],
+          'breadcrumb' => [
+              '@type' => 'BreadcrumbList',
+              'itemListElement' => [
+                  ['@type' => 'ListItem', 'position' => 1, 'name' => 'الرئيسية', 'item' => sprintf('%s://%s/index.php', $meta['scheme'], $meta['host'])],
+                  ['@type' => 'ListItem', 'position' => 2, 'name' => $title, 'item' => $meta['canonical']],
+              ],
+          ],
+      ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT); ?>
+    </script>
+    <meta name="robots" content="index, follow" />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+<body class="page-body">
   <header class="site-header">
-    <div class="logo">Tool Suite</div>
+    <div class="logo">منصة شاملة</div>
     <nav class="nav">
-      <a href="/home.php">Home</a>
-      <a href="/all-tools.php">All Tools</a>
-      <a href="/categories.php">Categories</a>
-      <a href="/new-tools.php">New</a>
-      <a href="/popular-tools.php">Popular</a>
-      <a href="/api-developers.php">API</a>
-      <a href="/login.php">Login</a>
-      <a class="primary" href="/register.php">Register</a>
+      <a href="/index.php">الرئيسية</a>
+      <a href="/all-tools.php">كل الأدوات</a>
+      <a href="/categories.php">الفئات</a>
+      <a href="/new-tools.php">الجديد</a>
+      <a href="/popular-tools.php">الأكثر استخدامًا</a>
+      <a href="/api-developers.php">واجهة API</a>
+      <a href="/login.php">تسجيل دخول</a>
+      <a class="primary" href="/register.php">إنشاء حساب</a>
     </nav>
   </header>
 
   <main class="content" itemscope itemtype="https://schema.org/WebPage">
     <div class="breadcrumbs" aria-label="Breadcrumb">
-      <a href="/home.php">Home</a>
+      <a href="/index.php">الرئيسية</a>
       <span aria-hidden="true">›</span>
       <span itemprop="name"><?php echo htmlspecialchars($title); ?></span>
     </div>
 
     <section class="hero">
-      <p class="eyebrow">سريعة · آمنة · جاهزة للفهرسة</p>
-      <h1 itemprop="headline"><?php echo htmlspecialchars($title); ?></h1>
-      <p class="lede" itemprop="description"><?php echo htmlspecialchars($page_description); ?></p>
-      <p class="lede subtle"><?php echo htmlspecialchars($content['hero_copy']); ?></p>
+    <p class="eyebrow">سريعة · آمنة · جاهزة للفهرسة</p>
+    <h1 itemprop="headline"><?php echo htmlspecialchars($title); ?></h1>
+    <p class="lede" itemprop="description"><?php echo htmlspecialchars($page_description); ?></p>
+    <p class="lede subtle">الفئة: <?php echo htmlspecialchars($type); ?> · النوع: <?php echo htmlspecialchars($archetype); ?></p>
       <div class="hero-actions">
         <a class="button" href="#start">ابدأ الآن</a>
-        <a class="button secondary" href="/contact.php">هل تحتاج مساعدة؟</a>
+        <a class="button secondary" href="/contact.php">تواصل مع الدعم</a>
       </div>
-      <?php if ($title === 'Home'): ?>
-      <div class="hero-meta">
-        <div class="badge">+150 أداة جاهزة</div>
-        <div class="badge">بدون مجلدات أو تعقيد</div>
-        <div class="badge">تحسين SEO تلقائي</div>
-      </div>
-      <?php endif; ?>
     </section>
 
-    <?php if ($title === 'Home'): ?>
-      <section class="section feature-slab" id="start">
-        <div class="slab-header">
-          <div>
-            <p class="eyebrow">منزلك لكل المحولات</p>
-            <h2>أدوات مميزة بنقرة واحدة</h2>
-            <p class="muted">اختر أداة، ارفع الملف أو الصق الرابط، واحصل على النتيجة فورًا مع روابط قصيرة جاهزة للمشاركة.</p>
-          </div>
-          <div class="stat-wrap">
-            <div class="stat">
-              <span class="stat-number">99.9%</span>
-              <span class="stat-label">جاهزية مستمرة</span>
-            </div>
-            <div class="stat">
-              <span class="stat-number">3 خطوات</span>
-              <span class="stat-label">لإنجاز أي تحويل</span>
-            </div>
-          </div>
+    <?php if ($is_listing && $meta['slug'] === 'all-tools'): ?>
+      <section class="section tools-intro" id="start">
+        <div class="section-header">
+          <p class="eyebrow">كل الصفحات في مكان واحد</p>
+          <h2>استكشف أدوات الموقع</h2>
+          <p class="muted">تم ترتيب جميع الصفحات في شبكة واضحة حسب الفئة مع روابط مباشرة لكل أداة.</p>
         </div>
-        <div class="featured-grid">
-          <article class="card accent">
-            <h3>تحويل PDF</h3>
-            <p>دمج، تقسيم، ضغط، أو تحويل بين Word, Excel, JPG خلال ثوانٍ.</p>
-            <div class="chip-row">
-              <span class="chip">pdf-to-word.php</span>
-              <span class="chip">merge-pdf.php</span>
-              <span class="chip">compress-pdf.php</span>
-            </div>
-          </article>
-          <article class="card">
-            <h3>تحويل الصور</h3>
-            <p>WebP, PNG, JPG مع دعم الحجم، القص، وإزالة الخلفية.</p>
-            <div class="chip-row">
-              <span class="chip">png-to-jpg.php</span>
-              <span class="chip">background-remover.php</span>
-              <span class="chip">resize-image.php</span>
-            </div>
-          </article>
-          <article class="card">
-            <h3>الصوت والفيديو</h3>
-            <p>حوّل، اضغط، أو استخرج الصوت مع دعم السرعة والترجمة.</p>
-            <div class="chip-row">
-              <span class="chip">mp4-converter.php</span>
-              <span class="chip">audio-to-text.php</span>
-              <span class="chip">compress-video.php</span>
-            </div>
-          </article>
-        </div>
-      </section>
-
-      <section class="section value-grid" aria-label="Highlights">
-        <div class="value-card">
-          <p class="eyebrow">قابلية الفهرسة</p>
-          <h3>معايير SEO جاهزة</h3>
-          <p>روابط ثابتة، مخطط بيانات منظمة، وعناوين وأوصاف محسنة لكل صفحة.</p>
-        </div>
-        <div class="value-card">
-          <p class="eyebrow">أداء</p>
-          <h3>سرعة تحميل عالية</h3>
-          <p>تصميم خفيف يعتمد على CSS فقط دون مكتبات خارجية أو طلبات إضافية.</p>
-        </div>
-        <div class="value-card">
-          <p class="eyebrow">تجربة</p>
-          <h3>واجهة عربية حديثة</h3>
-          <p>بطاقات واضحة، تباين مرتفع، وأزرار دعوة للفعل تدعم العمل السريع.</p>
-        </div>
-      </section>
-
-      <section class="section trust-belt" aria-label="Trust">
-        <div class="belt">
-          <span class="badge soft">+150 أداة</span>
-          <span class="badge soft">بدون تسجيل</span>
-          <span class="badge soft">حماية بيانات</span>
-          <span class="badge soft">أداء 99.9%</span>
+        <div class="tool-grid">
+          <?php foreach ($tools as $tool): ?>
+            <article class="tool-card">
+              <div class="tool-meta">
+                <span class="chip"><?php echo htmlspecialchars($tool['type']); ?></span>
+                <span class="chip soft"><?php echo htmlspecialchars($tool['archetype']); ?></span>
+              </div>
+              <h3><a href="<?php echo htmlspecialchars($tool['path']); ?>"><?php echo htmlspecialchars($tool['title']); ?></a></h3>
+              <p class="muted"><?php echo htmlspecialchars($tool['description']); ?></p>
+              <div class="chip-row">
+                <span class="chip"><?php echo htmlspecialchars($tool['slug']); ?>.php</span>
+                <span class="chip">جاهز للاستخدام</span>
+              </div>
+            </article>
+          <?php endforeach; ?>
         </div>
       </section>
     <?php endif; ?>
 
-    <?php if ($title !== 'Home'): ?>
+    <?php if ($is_listing && $meta['slug'] === 'categories'): ?>
+      <?php
+        $grouped = [];
+        foreach ($tools as $tool) {
+            $grouped[$tool['type']][] = $tool;
+        }
+        ksort($grouped);
+      ?>
+      <section class="section category-index" id="start">
+        <div class="section-header">
+          <p class="eyebrow">فئات الأدوات</p>
+          <h2>تصفح حسب نوع المحتوى</h2>
+          <p class="muted">كل فئة تعرض روابط مباشرة لبدء العمل فورًا.</p>
+        </div>
+        <div class="category-grid">
+          <?php foreach ($grouped as $type => $items): ?>
+            <article class="category-card">
+              <header>
+                <span class="chip"><?php echo htmlspecialchars($type); ?></span>
+                <span class="badge"><?php echo count($items); ?> أداة</span>
+              </header>
+              <ul>
+                <?php foreach (array_slice($items, 0, 6) as $tool): ?>
+                  <li><a href="<?php echo htmlspecialchars($tool['path']); ?>"><?php echo htmlspecialchars($tool['title']); ?></a></li>
+                <?php endforeach; ?>
+              </ul>
+              <?php if (count($items) > 6): ?>
+                <p class="muted">و<?php echo count($items) - 6; ?> أداة أخرى في هذه الفئة.</p>
+              <?php endif; ?>
+            </article>
+          <?php endforeach; ?>
+        </div>
+      </section>
+    <?php endif; ?>
+
+    <?php if (!$is_listing): ?>
+      <?php
+        $steps = match (detect_archetype($title)) {
+            'convert' => ['ارفع الملف أو الصق الرابط.', 'اختر الإعدادات الموصى بها للجودة.', 'ابدأ التحويل واحصل على النتيجة فورًا.'],
+            'calculator' => ['أدخل المعطيات المطلوبة.', 'راجع النتائج الفورية.', 'نزّل الملخص أو شاركه.'],
+            'generator' => ['أدخل النص أو البيانات.', 'خصص الخيارات.', 'انسخ أو نزّل المخرجات.'],
+            'checker' => ['أدخل البيانات للتحقق.', 'شغّل الفحص واحصل على تنبيهات.', 'صدّر أو شارك التقرير.'],
+            default => ['أدخل البيانات.', 'استعرض الخيارات.', 'ابدأ الآن.'],
+        };
+        $benefits = [
+            'محتوى عربي محسّن لمحركات البحث.',
+            'روابط قانونية واضحة وقابلة للفهرسة.',
+            'تصميم خفيف يعمل بدون إضافات.',
+            'أزرار دعوة للفعل واضحة وسريعة.',
+        ];
+      ?>
       <section class="section info-grid" id="start">
         <div>
           <p class="eyebrow">تفاصيل الأداة</p>
           <h2><?php echo htmlspecialchars($title); ?></h2>
-          <p class="muted"><?php echo htmlspecialchars($content['summary']); ?></p>
+          <p class="muted"><?php echo htmlspecialchars($page_description); ?></p>
           <ul class="bullet-list">
-            <?php foreach ($content['benefits'] as $benefit): ?>
+            <?php foreach ($benefits as $benefit): ?>
               <li><?php echo htmlspecialchars($benefit); ?></li>
             <?php endforeach; ?>
           </ul>
@@ -435,61 +318,11 @@ function render_page($title, $description, $keywords = []) {
         <div class="card">
           <h3>خطوات الاستخدام</h3>
           <ol class="step-list">
-            <?php foreach ($content['steps'] as $step): ?>
+            <?php foreach ($steps as $step): ?>
               <li><?php echo htmlspecialchars($step); ?></li>
             <?php endforeach; ?>
           </ol>
           <a class="button" href="/register.php">ابدأ مجانًا</a>
-        </div>
-      </section>
-
-      <section class="section use-case-grid" aria-label="حالات الاستخدام">
-        <div class="section-header">
-          <p class="eyebrow">محتوى ديناميكي</p>
-          <h2><?php echo htmlspecialchars($title); ?> في سيناريوهات حقيقية</h2>
-          <p class="muted">تم توليد هذه الفقرات تلقائيًا بناءً على اسم الصفحة لتلائم نية البحث والمستخدم.</p>
-        </div>
-        <div class="case-grid">
-          <?php foreach ($content['use_cases'] as $case): ?>
-            <article class="case-card">
-              <h3><?php echo htmlspecialchars($title); ?></h3>
-              <p><?php echo htmlspecialchars($case); ?></p>
-              <div class="tags">
-                <span class="chip">SEO</span>
-                <span class="chip"><?php echo htmlspecialchars($content['type']); ?></span>
-                <span class="chip"><?php echo htmlspecialchars($meta['slug']); ?></span>
-              </div>
-            </article>
-          <?php endforeach; ?>
-        </div>
-      </section>
-
-      <section class="section seo-cta">
-        <div>
-          <p class="eyebrow">جاهزية SEO</p>
-          <h2>صفحة هبوط محسّنة</h2>
-          <p>تم تجهيز هذه الصفحة بوسوم Open Graph، بيانات منظمة، وعناوين واضحة تساعد على الظهور في نتائج البحث.</p>
-        </div>
-        <div class="badge-wrap">
-          <?php foreach ($content['seo_points'] as $point): ?>
-            <span class="chip"><?php echo htmlspecialchars($point); ?></span>
-          <?php endforeach; ?>
-        </div>
-      </section>
-
-      <section class="section faq" aria-label="الأسئلة الشائعة">
-        <div class="section-header">
-          <p class="eyebrow">المساعدة</p>
-          <h2>الأسئلة الشائعة</h2>
-          <p class="muted">إجابات سريعة حول استخدام <?php echo htmlspecialchars($title); ?> وأفضل ممارسات التحويل.</p>
-        </div>
-        <div class="faq-grid">
-          <?php foreach ($content['faqs'] as $item): ?>
-            <article class="faq-item">
-              <h3><?php echo htmlspecialchars($item['question']); ?></h3>
-              <p><?php echo htmlspecialchars($item['answer']); ?></p>
-            </article>
-          <?php endforeach; ?>
         </div>
       </section>
     <?php endif; ?>
@@ -510,30 +343,31 @@ function render_page($title, $description, $keywords = []) {
   <footer class="site-footer">
     <div class="footer-grid">
       <div>
-        <h3>Tool Suite</h3>
+        <h3>منصة شاملة</h3>
         <p>مجموعة أدوات متكاملة بدون مجلدات، مصممة للسرعة والفهرسة السهلة.</p>
       </div>
       <div>
         <h4>التنقل</h4>
         <ul>
-          <li><a href="/home.php">Home</a></li>
-          <li><a href="/all-tools.php">All Tools</a></li>
-          <li><a href="/categories.php">Categories</a></li>
-          <li><a href="/contact.php">Contact</a></li>
+          <li><a href="/index.php">الرئيسية</a></li>
+          <li><a href="/all-tools.php">كل الأدوات</a></li>
+          <li><a href="/categories.php">الفئات</a></li>
+          <li><a href="/contact.php">تواصل</a></li>
         </ul>
       </div>
       <div>
         <h4>الدعم</h4>
         <ul>
-          <li><a href="/faq.php">FAQ</a></li>
-          <li><a href="/status.php">Status</a></li>
-          <li><a href="/privacy-policy.php">Privacy Policy</a></li>
-          <li><a href="/terms-of-service.php">Terms</a></li>
+          <li><a href="/faq.php">الأسئلة الشائعة</a></li>
+          <li><a href="/status.php">الحالة</a></li>
+          <li><a href="/privacy-policy.php">الخصوصية</a></li>
+          <li><a href="/terms-of-service.php">الشروط</a></li>
         </ul>
       </div>
     </div>
-    <p class="copyright">© <?php echo date('Y'); ?> Tool Suite. جميع الحقوق محفوظة.</p>
+    <p class="copyright">© <?php echo date('Y'); ?> منصة شاملة. جميع الحقوق محفوظة.</p>
   </footer>
 </body>
 </html>
 <?php }
+?>
