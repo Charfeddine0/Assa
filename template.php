@@ -4,8 +4,10 @@ function derive_keywords(string $title, array $keywords): array {
         return $keywords;
     }
 
-    $parts = array_filter(explode(' ', strtolower($title)));
+    $words = preg_split('/[^a-z0-9]+/i', strtolower($title));
+    $parts = array_filter($words);
     $base = ['online', 'tool', 'converter', 'free', 'secure'];
+
     return array_values(array_unique(array_merge($parts, $base)));
 }
 
@@ -20,25 +22,77 @@ function build_meta(string $title, string $description, array $keywords): array 
     return compact('slug', 'page_path', 'canonical', 'keyword_list', 'keywords_content');
 }
 
-function section_content(string $title): array {
-    $lower = strtolower($title);
-    $type = 'عام';
-    if (str_contains($lower, 'pdf')) {
-        $type = 'ملفات PDF';
-    } elseif (str_contains($lower, 'image') || str_contains($lower, 'jpg') || str_contains($lower, 'png')) {
-        $type = 'الصور والجرافيك';
-    } elseif (str_contains($lower, 'audio') || str_contains($lower, 'mp3') || str_contains($lower, 'wav')) {
-        $type = 'الصوتيات';
-    } elseif (str_contains($lower, 'video') || str_contains($lower, 'gif') || str_contains($lower, 'mp4')) {
-        $type = 'الفيديو';
-    } elseif (str_contains($lower, 'link') || str_contains($lower, 'short')) {
-        $type = 'الروابط القصيرة والروابط الذكية';
-    } elseif (str_contains($lower, 'crypto') || str_contains($lower, 'token') || str_contains($lower, 'wallet')) {
-        $type = 'التشفير والبلوك تشين';
+function is_placeholder_description(string $description, string $title): bool {
+    $template = sprintf('discover the %s page with optimized metadata and clean layout for quick access.', strtolower($title));
+    return strtolower(trim($description)) === $template;
+}
+
+function normalize_title_from_slug(): string {
+    $script = basename($_SERVER['SCRIPT_NAME'] ?? '');
+    $slug = strtolower(preg_replace('/\.php$/', '', $script));
+    if (!$slug) {
+        return 'Home';
     }
+
+    $parts = array_filter(explode('-', $slug));
+    $title = implode(' ', array_map(fn($p) => ucfirst($p), $parts));
+
+    return $title ?: 'Home';
+}
+
+function detect_type(string $title): string {
+    $lower = strtolower($title);
+    if (str_contains($lower, 'pdf')) {
+        return 'ملفات PDF';
+    }
+    if (str_contains($lower, 'image') || str_contains($lower, 'jpg') || str_contains($lower, 'png')) {
+        return 'الصور والجرافيك';
+    }
+    if (str_contains($lower, 'audio') || str_contains($lower, 'mp3') || str_contains($lower, 'wav')) {
+        return 'الصوتيات';
+    }
+    if (str_contains($lower, 'video') || str_contains($lower, 'gif') || str_contains($lower, 'mp4')) {
+        return 'الفيديو';
+    }
+    if (str_contains($lower, 'link') || str_contains($lower, 'short')) {
+        return 'الروابط القصيرة والروابط الذكية';
+    }
+    if (str_contains($lower, 'crypto') || str_contains($lower, 'token') || str_contains($lower, 'wallet')) {
+        return 'التشفير والبلوك تشين';
+    }
+
+    return 'عام';
+}
+
+function build_description(string $title, string $description, string $type): string {
+    if (trim($description) !== '' && !is_placeholder_description($description, $title)) {
+        return $description;
+    }
+
+    $action = str_contains(strtolower($title), 'converter') || str_contains(strtolower($title), 'to ')
+        ? 'تحويل'
+        : 'تشغيل';
+
+    return sprintf(
+        '%s: أداة %s متخصصة لفئة %s مع وصف عربي غني، مخطط WebPage، وروابط جاهزة لنتائج البحث.',
+        $title,
+        $action,
+        $type
+    );
+}
+
+function section_content(string $title): array {
+    $type = detect_type($title);
+
+    $verb = str_contains(strtolower($title), 'convert') || str_contains(strtolower($title), 'to ')
+        ? 'حوّل'
+        : 'استخدم';
+    $subject = $type === 'عام' ? 'الأداة' : $type;
+    $hero_copy = sprintf('%s %s بثلاث خطوات مع محتوى جاهز للفهرسة باللغة العربية.', $verb, $subject);
 
     return [
         'type' => $type,
+        'hero_copy' => $hero_copy,
         'benefits' => [
             'تحسينات SEO مضمنة مع بيانات منظمة ووسوم كاملة.',
             'تجربة مستخدم سريعة الاستجابة مع أزرار واضحة ودعوات فعل قوية.',
@@ -55,12 +109,27 @@ function section_content(string $title): array {
             ['question' => 'هل أحتاج إلى تثبيت أي برامج؟', 'answer' => 'لا، يعمل كل شيء في المتصفح مع تجربة محسنة وواجهة عربية.'],
             ['question' => 'ما الذي يميز هذه الصفحة؟', 'answer' => 'تم ضبطها لتكون صفحة هبوط خفيفة الوزن مع محتوى غني يساعد على الترتيب في نتائج البحث.'],
         ],
+        'use_cases' => [
+            sprintf('إدارة %s بواجهة عربية توفر وضوح الخطوات ومؤشرات نجاح فورية.', $title),
+            sprintf('تهيئة %s بوسوم Open Graph وبيانات منظمة لتعزيز الظهور في محركات البحث.', $title),
+            sprintf('تجربة سلسة على الهواتف والحواسيب لضمان إتمام %s دون تعقيد.', $title),
+        ],
+        'seo_points' => [
+            sprintf('وصف محسّن يذكر %s بوضوح مع إبراز القيمة الأساسية.', $title),
+            sprintf('رابط قانوني (Canonical) مخصص لصفحة %s مع كلمات مفتاحية ذات صلة.', $title),
+            'مخطط WebPage جاهز بصيغة JSON-LD لتقوية النتائج المنسّقة.',
+            'توازن ألوان وتباين مرتفع يحسن وقت البقاء ويقلل الارتداد.',
+        ],
     ];
 }
 
 function render_page($title, $description, $keywords = []) {
-    $meta = build_meta($title, $description, $keywords);
+    if (trim((string) $title) === '') {
+        $title = normalize_title_from_slug();
+    }
     $content = section_content($title);
+    $page_description = build_description($title, $description, $content['type']);
+    $meta = build_meta($title, $page_description, $keywords);
 ?>
 <!doctype html>
 <html lang="en">
@@ -68,11 +137,11 @@ function render_page($title, $description, $keywords = []) {
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title><?php echo htmlspecialchars($title); ?> | Tool Suite</title>
-  <meta name="description" content="<?php echo htmlspecialchars($description); ?>" />
+  <meta name="description" content="<?php echo htmlspecialchars($page_description); ?>" />
   <meta name="keywords" content="<?php echo $meta['keywords_content']; ?>" />
   <link rel="canonical" href="<?php echo $meta['canonical']; ?>" />
   <meta property="og:title" content="<?php echo htmlspecialchars($title); ?>" />
-  <meta property="og:description" content="<?php echo htmlspecialchars($description); ?>" />
+  <meta property="og:description" content="<?php echo htmlspecialchars($page_description); ?>" />
   <meta property="og:type" content="website" />
   <meta property="og:url" content="<?php echo $meta['canonical']; ?>" />
   <meta name="twitter:card" content="summary_large_image" />
@@ -83,7 +152,7 @@ function render_page($title, $description, $keywords = []) {
     "@context": "https://schema.org",
     "@type": "WebPage",
     "name": "<?php echo htmlspecialchars($title); ?>",
-    "description": "<?php echo htmlspecialchars($description); ?>",
+    "description": "<?php echo htmlspecialchars($page_description); ?>",
     "url": "<?php echo $meta['canonical']; ?>"
   }
   </script>
@@ -113,7 +182,8 @@ function render_page($title, $description, $keywords = []) {
     <section class="hero">
       <p class="eyebrow">سريعة · آمنة · جاهزة للفهرسة</p>
       <h1 itemprop="headline"><?php echo htmlspecialchars($title); ?></h1>
-      <p class="lede" itemprop="description"><?php echo htmlspecialchars($description); ?></p>
+      <p class="lede" itemprop="description"><?php echo htmlspecialchars($page_description); ?></p>
+      <p class="lede subtle"><?php echo htmlspecialchars($content['hero_copy']); ?></p>
       <div class="hero-actions">
         <a class="button" href="#start">ابدأ الآن</a>
         <a class="button secondary" href="/contact.php">هل تحتاج مساعدة؟</a>
@@ -228,6 +298,27 @@ function render_page($title, $description, $keywords = []) {
         </div>
       </section>
 
+      <section class="section use-case-grid" aria-label="حالات الاستخدام">
+        <div class="section-header">
+          <p class="eyebrow">محتوى ديناميكي</p>
+          <h2><?php echo htmlspecialchars($title); ?> في سيناريوهات حقيقية</h2>
+          <p class="muted">تم توليد هذه الفقرات تلقائيًا بناءً على اسم الصفحة لتلائم نية البحث والمستخدم.</p>
+        </div>
+        <div class="case-grid">
+          <?php foreach ($content['use_cases'] as $case): ?>
+            <article class="case-card">
+              <h3><?php echo htmlspecialchars($title); ?></h3>
+              <p><?php echo htmlspecialchars($case); ?></p>
+              <div class="tags">
+                <span class="chip">SEO</span>
+                <span class="chip"><?php echo htmlspecialchars($content['type']); ?></span>
+                <span class="chip"><?php echo htmlspecialchars($meta['slug']); ?></span>
+              </div>
+            </article>
+          <?php endforeach; ?>
+        </div>
+      </section>
+
       <section class="section seo-cta">
         <div>
           <p class="eyebrow">جاهزية SEO</p>
@@ -235,8 +326,8 @@ function render_page($title, $description, $keywords = []) {
           <p>تم تجهيز هذه الصفحة بوسوم Open Graph، بيانات منظمة، وعناوين واضحة تساعد على الظهور في نتائج البحث.</p>
         </div>
         <div class="badge-wrap">
-          <?php foreach ($meta['keyword_list'] as $kw): ?>
-            <span class="chip">#<?php echo htmlspecialchars($kw); ?></span>
+          <?php foreach ($content['seo_points'] as $point): ?>
+            <span class="chip"><?php echo htmlspecialchars($point); ?></span>
           <?php endforeach; ?>
         </div>
       </section>
